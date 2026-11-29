@@ -1,0 +1,9 @@
+name: Hydrokarbs
+version: '${version}'
+
+main: com.hydrokarbs.HydrokarbsPlugin
+paper-plugin-loader: com.hydrokarbs.HydrokarbsPluginLoader
+api-version: '1.21.11'
+load: POSTWORLD
+
+authors: [ HueZhandouji ]
