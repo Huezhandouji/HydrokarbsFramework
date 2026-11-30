@@ -1,6 +1,6 @@
 package com.hydrokarbs.game.stage;
 
-import com.hydrokarbs.game.AbstractGame;
+import com.hydrokarbs.game.IMiniGame;
 import lombok.Getter;
 import lombok.val;
 import org.jetbrains.annotations.NotNull;
@@ -48,7 +48,7 @@ public final class LargeGameStage implements IStageRunner {
     }
 
     @Override
-    public boolean tick(AbstractGame game){
+    public boolean tick(IMiniGame game){
         if (busy) throw new IllegalStateException("reentrant tick");
         if (aborted) return true;
 
@@ -67,7 +67,7 @@ public final class LargeGameStage implements IStageRunner {
     }
 
     @Override
-    public void abort(AbstractGame game){
+    public void abort(IMiniGame game){
         if (aborted) return;
         if (busy) throw new IllegalStateException("reentrant abort");
 

@@ -1,6 +1,6 @@
 package com.hydrokarbs.game.stage;
 
-import com.hydrokarbs.game.AbstractGame;
+import com.hydrokarbs.game.IMiniGame;
 import com.hydrokarbs.lifecycle.IReusable;
 
 /**
@@ -16,13 +16,13 @@ public interface IStageRunner extends IReusable {
      * @return <p>false，如果这个 阶段 没有结束
      *         <p>true，如果这个 阶段 已经结束
      **/
-    boolean tick(AbstractGame game);
+    boolean tick(IMiniGame game);
 
     /**
      * <p>终止包含的 阶段，如果 阶段 已经开始。
      * <p>如果 阶段 已经开始但未结束将会调用它的onEnd，如果已经结束或没有开始则life不进行任何操作。
      **/
-    void abort(AbstractGame game);
+    void abort(IMiniGame game);
 
     /**
      * 将状态重置。下一次tick将视为包含的 阶段 刚开

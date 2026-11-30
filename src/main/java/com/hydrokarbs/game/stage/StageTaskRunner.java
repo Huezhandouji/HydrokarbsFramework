@@ -1,6 +1,6 @@
 package com.hydrokarbs.game.stage;
 
-import com.hydrokarbs.game.AbstractGame;
+import com.hydrokarbs.game.IMiniGame;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
@@ -19,7 +19,7 @@ public final class StageTaskRunner implements IStageRunner {
 
 
     @Override
-    public boolean tick(AbstractGame game) {
+    public boolean tick(IMiniGame game) {
         if (busy) throw new IllegalStateException("reentrant tick");
 
         busy = true;
@@ -55,7 +55,7 @@ public final class StageTaskRunner implements IStageRunner {
         }
     }
 
-    private void endAfterFailure(AbstractGame game, RuntimeException failure) {
+    private void endAfterFailure(IMiniGame game, RuntimeException failure) {
         state = State.DONE;
         try {
             task.onEnd(game);
@@ -65,7 +65,7 @@ public final class StageTaskRunner implements IStageRunner {
     }
 
     @Override
-    public void abort(AbstractGame game) {
+    public void abort(IMiniGame game) {
         if (busy) throw new IllegalStateException("reentrant abort");
         if (state != State.RUNNING) return;
 
