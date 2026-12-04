@@ -1,25 +1,25 @@
 package com.hydrokarbs.game.stage;
 
-import com.hydrokarbs.game.IMiniGame;
+import com.hydrokarbs.game.MiniGame;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 
-public final class StageTaskRunner implements IStageRunner {
+public final class StageTaskRunner implements StageRunner {
 
-    private final IStageTask task;
+    private final StageTask task;
     private State state = State.PENDING;
     private boolean busy;
 
     @ApiStatus.Internal
-    public StageTaskRunner(@NotNull IStageTask task){
+    public StageTaskRunner(@NotNull StageTask task){
         this.task = Objects.requireNonNull(task);
     }
 
 
     @Override
-    public boolean tick(IMiniGame game) {
+    public boolean tick(MiniGame game) {
         if (busy) throw new IllegalStateException("reentrant tick");
 
         busy = true;
@@ -55,7 +55,7 @@ public final class StageTaskRunner implements IStageRunner {
         }
     }
 
-    private void endAfterFailure(IMiniGame game, RuntimeException failure) {
+    private void endAfterFailure(MiniGame game, RuntimeException failure) {
         state = State.DONE;
         try {
             task.onEnd(game);
@@ -65,7 +65,7 @@ public final class StageTaskRunner implements IStageRunner {
     }
 
     @Override
-    public void abort(IMiniGame game) {
+    public void abort(MiniGame game) {
         if (busy) throw new IllegalStateException("reentrant abort");
         if (state != State.RUNNING) return;
 

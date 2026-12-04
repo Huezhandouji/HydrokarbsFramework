@@ -1,9 +1,9 @@
 package com.hydrokarbs.module;
 
-import com.hydrokarbs.game.IMiniGame;
+import com.hydrokarbs.game.MiniGame;
 import org.jetbrains.annotations.ApiStatus;
 
-public abstract class StandardGameModule implements IGameModule{
+public abstract class StandardGameModule implements GameModule {
 
     private boolean enabled;
 
@@ -15,21 +15,20 @@ public abstract class StandardGameModule implements IGameModule{
 
     @Override
     @ApiStatus.Internal
-    public final void enable(IMiniGame game) {
+    public final void enable(MiniGame game) {
         if (enabled) return;
         onEnable(game);
         this.enabled = true;
     }
 
-    @Override
     @ApiStatus.Internal
-    public final void tick(IMiniGame game) {
+    public final void tick(MiniGame game) {
         onTick(game);
     }
 
     @Override
     @ApiStatus.Internal
-    public final void disable(IMiniGame game) {
+    public final void disable(MiniGame game) {
         if (!enabled) return;
         onDisable(game);
         this.enabled = false;
@@ -48,11 +47,11 @@ public abstract class StandardGameModule implements IGameModule{
 
     public void onInstall() {}
 
-    public void onEnable(IMiniGame game) {}
+    public void onEnable(MiniGame game) {}
 
-    public void onTick(IMiniGame game) {}
+    public void onTick(MiniGame game) {}
 
-    public void onDisable(IMiniGame game) {}
+    public void onDisable(MiniGame game) {}
 
     public void onUninstall() {}
 

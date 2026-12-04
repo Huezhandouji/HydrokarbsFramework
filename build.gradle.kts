@@ -17,6 +17,10 @@ dependencies {
 
     testCompileOnly("org.projectlombok:lombok:1.18.48")
     testAnnotationProcessor("org.projectlombok:lombok:1.18.48")
+
+
+    // greenrobot eventbus
+    implementation("org.greenrobot:eventbus-java:3.3.1")
 }
 
 java {
@@ -38,4 +42,6 @@ tasks {
             expand(props)
         }
     }
+
 }
+

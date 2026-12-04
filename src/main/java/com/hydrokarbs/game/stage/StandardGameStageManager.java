@@ -1,17 +1,19 @@
 package com.hydrokarbs.game.stage;
 
-import com.hydrokarbs.game.IMiniGame;
+import com.hydrokarbs.game.MiniGame;
 import lombok.val;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-public final class StandardGameStageManager implements IGameStageManager {
+public final class StandardGameStageManager implements GameStageManager {
 
-    private final NavigableMap<Integer, IStageRunner> stages;
+    private final NavigableMap<Integer, StageRunner> stages;
+    private StageFlowCallback onStageFlow;
 
     private Integer currentStageIndex;
-    private IStageRunner currentStage;
+    private StageRunner currentStage;
     private boolean finished;
     private boolean busy;
     private boolean acceptingRequests;
@@ -20,13 +22,13 @@ public final class StandardGameStageManager implements IGameStageManager {
     private boolean pendingAbort;
     private Integer pendingStartIndex;
 
-    public StandardGameStageManager(@NotNull Map<Integer, ? extends IStageRunner> stages) {
+    public StandardGameStageManager(@NotNull Map<Integer, ? extends StageRunner> stages) {
         Objects.requireNonNull(stages, "stages");
         if (stages.isEmpty()) {
             throw new IllegalArgumentException("no stages");
         }
 
-        val copy = new TreeMap<Integer, IStageRunner>();
+        val copy = new TreeMap<Integer, StageRunner>();
         for (val entry : stages.entrySet()) {
             val index = Objects.requireNonNull(entry.getKey(), "stage index");
             if (index < 0) {
@@ -59,8 +61,7 @@ public final class StandardGameStageManager implements IGameStageManager {
         }
     }
 
-    @Override
-    public boolean tick(IMiniGame game) {
+    public boolean tick(MiniGame game) {
         if (finished) return false;
         if (busy) throw new IllegalStateException("reentrant tick");
 
@@ -86,8 +87,7 @@ public final class StandardGameStageManager implements IGameStageManager {
         return running && !finished;
     }
 
-    @Override
-    public void abort(IMiniGame game) {
+    public void abort(MiniGame game) {
         if (finished) return;
         if (busy) {
             if (acceptingRequests) {
@@ -130,7 +130,7 @@ public final class StandardGameStageManager implements IGameStageManager {
      * <p>manager已经结束（自然结束或被 {@link #abort}）时无效，需要先 {@link #reset()}。
      **/
     @Override
-    public void jumpTo(int stageIndex, IMiniGame game) {
+    public void jumpTo(int stageIndex, MiniGame game) {
         if (busy) {
             if (acceptingRequests) {
                 pendingJumpId = stageIndex;
@@ -158,7 +158,14 @@ public final class StandardGameStageManager implements IGameStageManager {
         }
     }
 
-    private boolean doTick(IMiniGame game) {
+    /**
+     * 设置阶段自然流转回调lambda，任何时间可调用，传 null 表示不触发
+     */
+    public void setOnStageFlow(@Nullable StageFlowCallback onStageFlow) {
+        this.onStageFlow = onStageFlow;
+    }
+
+    private boolean doTick(MiniGame game) {
         if (currentStage == null && !enterNextStage(null)) {
             return false;
         }
@@ -182,7 +189,7 @@ public final class StandardGameStageManager implements IGameStageManager {
         val previous = currentStageIndex;
         currentStage = null;
         currentStageIndex = null;
-        if (!enterNextStage(previous)) {
+        if (!flowToNextStage(game, previous)) {
             return false;
         }
 
@@ -195,7 +202,7 @@ public final class StandardGameStageManager implements IGameStageManager {
         return true;
     }
 
-    private void applyPending(IMiniGame game) {
+    private void applyPending(MiniGame game) {
         val target = pendingJumpId;
         pendingJumpId = null;
 
@@ -209,10 +216,21 @@ public final class StandardGameStageManager implements IGameStageManager {
         }
     }
 
+    private boolean flowToNextStage(MiniGame game, int previous) {
+        if (onStageFlow != null) {
+            val preset = pendingStartIndex;
+            val natural = preset != null ? stages.ceilingEntry(preset) : stages.higherEntry(previous);
+            if (natural != null) {
+                onStageFlow.onStageFlow(game, previous, natural.getKey());
+            }
+        }
+        return enterNextStage(previous);
+    }
+
     private boolean enterNextStage(Integer afterIndex) {
         val startIndex = pendingStartIndex;
         pendingStartIndex = null;
-        Map.Entry<Integer, IStageRunner> next;
+        Map.Entry<Integer, StageRunner> next;
         if (startIndex != null) {
             // setStageIndex指定的起点：有这个索引的stage就进它，没有就进其后最近的
             next = stages.ceilingEntry(startIndex);
@@ -234,7 +252,7 @@ public final class StandardGameStageManager implements IGameStageManager {
         return true;
     }
 
-    private void abortCurrent(IMiniGame game, RuntimeException failure) {
+    private void abortCurrent(MiniGame game, RuntimeException failure) {
         val stage = currentStage;
         try {
             if (stage != null) stage.abort(game);
@@ -244,5 +262,15 @@ public final class StandardGameStageManager implements IGameStageManager {
             currentStage = null;
             currentStageIndex = null;
         }
+    }
+
+    /**
+     * 阶段自然流转回调函数式接口。当前stage自然结束、进入下一个stage之前调用
+     */
+    @FunctionalInterface
+    public interface StageFlowCallback {
+
+        void onStageFlow(@NotNull MiniGame game, int fromIndex, int toIndex);
+
     }
 }

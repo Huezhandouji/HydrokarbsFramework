@@ -1,7 +1,7 @@
 package com.hydrokarbs.game.stage;
 
-import com.hydrokarbs.game.IMiniGame;
-import com.hydrokarbs.lifecycle.IReusable;
+import com.hydrokarbs.game.MiniGame;
+import com.hydrokarbs.artifact.Reusable;
 
 /**
  * 阶段驱动器
@@ -9,20 +9,20 @@ import com.hydrokarbs.lifecycle.IReusable;
  *    在hydrokarbs中，它可以是一个StageTask，或者是一个LargeGameStage
  *    这样可以构建成一棵树，如果需要。
  */
-public interface IStageRunner extends IReusable {
+public interface StageRunner extends Reusable {
 
     /**
      * <p>驱动一次所包含的 阶段。如果 阶段 已经结束，不会驱动。
      * @return <p>false，如果这个 阶段 没有结束
      *         <p>true，如果这个 阶段 已经结束
      **/
-    boolean tick(IMiniGame game);
+    boolean tick(MiniGame game);
 
     /**
      * <p>终止包含的 阶段，如果 阶段 已经开始。
      * <p>如果 阶段 已经开始但未结束将会调用它的onEnd，如果已经结束或没有开始则life不进行任何操作。
      **/
-    void abort(IMiniGame game);
+    void abort(MiniGame game);
 
     /**
      * 将状态重置。下一次tick将视为包含的 阶段 刚开
