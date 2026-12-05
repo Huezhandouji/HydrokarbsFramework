@@ -1,6 +1,7 @@
 package com.hydrokarbs.module.standard;
 
-import com.hydrokarbs.event.Cancellable;
+import com.hydrokarbs.event.HkBukkitForwardedCancellableEvent;
+import com.hydrokarbs.event.HkBukkitForwardedEvent;
 import com.hydrokarbs.event.builtin.HkBlockBreakEvent;
 import com.hydrokarbs.event.builtin.HkBlockPlaceEvent;
 import com.hydrokarbs.event.builtin.HkPlayerDeathEvent;
@@ -11,6 +12,7 @@ import com.hydrokarbs.event.builtin.HkPlayerQuitEvent;
 import com.hydrokarbs.event.builtin.HkPlayerRespawnEvent;
 import com.hydrokarbs.game.MiniGame;
 import com.hydrokarbs.module.StandardGameModule;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -29,11 +31,14 @@ import java.util.Objects;
 
 /**
  * Bukkit 事件转发模块：监听常见 Bukkit 事件，包装成 Hk 事件发布到 {@link EventBusModule}。
+ * <p>Hk 事件只持有原始 Bukkit 事件（{@link HkBukkitForwardedEvent#getRawEvent()}），不逐个拷贝其数据；
+ * 按可否取消分别继承 {@link HkBukkitForwardedEvent} / {@link HkBukkitForwardedCancellableEvent}，
+ * 本模块按此基类重载转发方法（编译期决定走哪个）。
  * <p>监听器随模块启停注册/注销，事件只在游戏运行期间流入总线；
- * 总线被单独禁用的期间发布被其静默忽略（见 GuavaEventBusModule 的契约）。
+ * 总线被单独禁用的期间发布被其静默忽略（见 GreenrobotEventBusModule 的契约）。
  * <p>启用要求事件总线模块已安装，缺失时抛 {@link IllegalStateException}（fail-fast，游戏启动失败）。
  * <p>可取消事件双向同步：已被取消的 Bukkit 事件不再转发（ignoreCancelled）；
- * 转发后若 Hk 事件被总线监听器取消，取消状态写回原 Bukkit 事件。
+ * 转发后若 Hk 事件被总线监听器取消，取消状态写回它持有的原 Bukkit 事件。
  */
 public class BukkitEventTransferModule extends StandardGameModule implements Listener {
 
@@ -66,47 +71,54 @@ public class BukkitEventTransferModule extends StandardGameModule implements Lis
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        eventBusModule.publishEvent(new HkPlayerJoinEvent(event.getPlayer()));
+        forward(new HkPlayerJoinEvent(event));
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
-        eventBusModule.publishEvent(new HkPlayerQuitEvent(event.getPlayer()));
+        forward(new HkPlayerQuitEvent(event));
     }
 
     @EventHandler
     public void onPlayerRespawn(PlayerRespawnEvent event) {
-        eventBusModule.publishEvent(new HkPlayerRespawnEvent(event.getPlayer()));
+        forward(new HkPlayerRespawnEvent(event));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
-        publishAndSync(new HkPlayerDeathEvent(event.getPlayer()), event);
+        forward(new HkPlayerDeathEvent(event));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlayerMove(PlayerMoveEvent event) {
-        publishAndSync(new HkPlayerMoveEvent(event.getPlayer(), event.getFrom(), event.getTo()), event);
+        forward(new HkPlayerMoveEvent(event));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPlayerInteract(PlayerInteractEvent event) {
-        publishAndSync(new HkPlayerInteractEvent(event.getPlayer(), event.getAction(), event.getItem(), event.getClickedBlock()), event);
+        forward(new HkPlayerInteractEvent(event));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
-        publishAndSync(new HkBlockBreakEvent(event.getPlayer(), event.getBlock()), event);
+        forward(new HkBlockBreakEvent(event));
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onBlockPlace(BlockPlaceEvent event) {
-        publishAndSync(new HkBlockPlaceEvent(event.getPlayer(), event.getBlockPlaced()), event);
+        forward(new HkBlockPlaceEvent(event));
     }
 
-    // 转发并回写取消状态：Hk 事件被总线监听器取消时，同步取消原 Bukkit 事件
-    private void publishAndSync(Cancellable hkEvent, org.bukkit.event.Cancellable bukkitEvent) {
+    // ===== 转发方式：按 Hk 事件的基类重载 =====
+
+    // 不可取消的 Hk 事件：直接发布
+    private void forward(HkBukkitForwardedEvent<?> hkEvent) {
         eventBusModule.publishEvent(hkEvent);
-        if (hkEvent.isCancelled()) bukkitEvent.setCancelled(true);
+    }
+
+    // 可取消的 Hk 事件：发布后回写取消状态，被总线监听器取消时同步取消它持有的原 Bukkit 事件
+    private void forward(HkBukkitForwardedCancellableEvent<?> hkEvent) {
+        eventBusModule.publishEvent(hkEvent);
+        if (hkEvent.isCancelled()) ((Cancellable) hkEvent.getRawEvent()).setCancelled(true);
     }
 }

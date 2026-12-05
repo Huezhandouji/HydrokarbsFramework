@@ -1,5 +1,6 @@
 package com.hydrokarbs.event.builtin;
 
+import com.hydrokarbs.event.HkEvent;
 import com.hydrokarbs.module.standard.HkPlayerManagerModule;
 import com.hydrokarbs.player.HkManagedPlayer;
 import lombok.Getter;
@@ -13,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
  * 事件返回后管理器将其移出并终结实例。
  * <p>玩家离线时 rawPlayer 为 null，以 {@link #getHkPlayer()} 为准。
  */
-public class HkPlayerLeaveGameEvent extends HkPlayerEvent {
+public class HkPlayerLeaveGameEvent extends HkEvent implements HkPlayerEvent {
 
     // 发布该事件的管理器
     @Getter
@@ -23,8 +24,13 @@ public class HkPlayerLeaveGameEvent extends HkPlayerEvent {
     @Getter
     private final HkManagedPlayer hkPlayer;
 
+    // 玩家离线时为 null
+    @Getter
+    @Nullable
+    private final Player rawPlayer;
+
     public HkPlayerLeaveGameEvent(@NotNull HkPlayerManagerModule source, @Nullable Player rawPlayer, @NotNull HkManagedPlayer hkPlayer) {
-        super(rawPlayer);
+        this.rawPlayer = rawPlayer;
         this.source = source;
         this.hkPlayer = hkPlayer;
     }

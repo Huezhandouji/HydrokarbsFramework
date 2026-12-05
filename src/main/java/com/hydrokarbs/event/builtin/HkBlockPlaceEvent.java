@@ -1,24 +1,25 @@
 package com.hydrokarbs.event.builtin;
 
-import com.hydrokarbs.event.CancellableHkEvent;
-import lombok.Getter;
+import com.hydrokarbs.event.HkBukkitForwardedCancellableEvent;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.BlockPlaceEvent;
 
 /**
  * 方块被玩家放置，对应 Bukkit 的 BlockPlaceEvent。可取消。
  */
-public class HkBlockPlaceEvent extends CancellableHkEvent {
+public class HkBlockPlaceEvent extends HkBukkitForwardedCancellableEvent<BlockPlaceEvent> {
 
-    @Getter
-    private final Player rawPlayer;
+    public HkBlockPlaceEvent(BlockPlaceEvent rawEvent) {
+        super(rawEvent);
+    }
 
-    @Getter
-    private final Block rawBlock;
+    public Player getRawPlayer() {
+        return getRawEvent().getPlayer();
+    }
 
-    public HkBlockPlaceEvent(Player rawPlayer, Block rawBlock) {
-        this.rawPlayer = rawPlayer;
-        this.rawBlock = rawBlock;
+    public Block getRawBlock() {
+        return getRawEvent().getBlockPlaced();
     }
 
 }

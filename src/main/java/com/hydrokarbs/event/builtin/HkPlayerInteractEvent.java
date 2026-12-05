@@ -1,31 +1,37 @@
 package com.hydrokarbs.event.builtin;
 
-import lombok.Getter;
+import com.hydrokarbs.event.HkBukkitForwardedCancellableEvent;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 
 /**
  * 玩家交互，对应 Bukkit 的 PlayerInteractEvent。
  * <p>可取消。item / clickedBlock 可能为 null：空手交互时 item 为 null，对空气交互时 clickedBlock 为 null。
  */
-public class HkPlayerInteractEvent extends CancellableHkPlayerEvent {
+public class HkPlayerInteractEvent extends HkBukkitForwardedCancellableEvent<PlayerInteractEvent> implements HkPlayerEvent {
 
-    @Getter
-    private final Action action;
+    public HkPlayerInteractEvent(PlayerInteractEvent rawEvent) {
+        super(rawEvent);
+    }
 
-    @Getter
-    private final ItemStack item;
+    @Override
+    public Player getRawPlayer() {
+        return getRawEvent().getPlayer();
+    }
 
-    @Getter
-    private final Block clickedBlock;
+    public Action getAction() {
+        return getRawEvent().getAction();
+    }
 
-    public HkPlayerInteractEvent(Player rawPlayer, Action action, ItemStack item, Block clickedBlock) {
-        super(rawPlayer);
-        this.action = action;
-        this.item = item;
-        this.clickedBlock = clickedBlock;
+    public ItemStack getItem() {
+        return getRawEvent().getItem();
+    }
+
+    public Block getClickedBlock() {
+        return getRawEvent().getClickedBlock();
     }
 
 }
