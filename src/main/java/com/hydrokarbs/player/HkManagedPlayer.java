@@ -1,7 +1,7 @@
 package com.hydrokarbs.player;
 
 import com.hydrokarbs.artifact.ConsumerQueue;
-import com.hydrokarbs.event.builtin.HkPlayerEvent;
+import com.hydrokarbs.event.HkPlayerEvent;
 import com.hydrokarbs.game.MiniGame;
 import com.hydrokarbs.module.standard.HkPlayerManagerModule;
 import lombok.Getter;
@@ -26,7 +26,7 @@ import java.util.function.Consumer;
  * 见 HkPlayerManagerModule）。
  * 离线期间的操作经 {@link #runWhenOnline(Consumer)} 排队，玩家重新进服时由所属管理器调用
  * （依赖 {@link com.hydrokarbs.event.builtin.HkPlayerJoinEvent} 到达游戏事件总线，
- * 即装配了 BukkitEventTransferModule 的常规工程）。
+ * 即装配了 BukkitEventForwarderModule 的常规工程）。
  * <p>玩家实例的生命周期仅限一局游戏。由所属管理器在移出名册时终结（{@link #discard()}），
  * 终结后的实例应立即丢弃。
  */

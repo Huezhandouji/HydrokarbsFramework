@@ -1,7 +1,7 @@
 package com.hydrokarbs.module.standard;
 
+import com.hydrokarbs.event.HkPlayerEvent;
 import com.hydrokarbs.event.builtin.HkPlayerAttemptJoinGameEvent;
-import com.hydrokarbs.event.builtin.HkPlayerEvent;
 import com.hydrokarbs.event.builtin.HkPlayerJoinEvent;
 import com.hydrokarbs.event.builtin.HkPlayerLeaveGameEvent;
 import com.hydrokarbs.event.builtin.HkPlayerPostJoinGameEvent;
@@ -33,7 +33,7 @@ import java.util.function.Consumer;
  * <p>事件路由：启用时向游戏的 {@link EventBusModule}（内置模块，必有）登记自身作唯一桥接，
  * 路由范围是名册内玩家的全部 HkPlayerEvent 与本管理器发出的 Attempt/Pre 事件（多管理器并存时
  * 靠事件上的 source 区分归属）；名册外玩家的事件不路由，业务要监听全局事件直接用总线原生监听。
- * <p>离线冲刷依赖 {@link HkPlayerJoinEvent} 到达总线（即装配了 BukkitEventTransferModule 的常规工程）。
+ * <p>离线冲刷依赖 {@link HkPlayerJoinEvent} 到达总线（即装配了 BukkitEventForwarderModule 的常规工程）。
  * <p>游戏 reset / terminate 触发模块禁用时静默清名册：逐个终结托管实例，不发 Leave 事件——
  * 此时总线很可能已停用（builtin 总线先于本模块禁用，发布会被静默丢弃）；
  * 子类要做逐玩家业务清理可覆写 onDisable，在 super 之前遍历名册。
