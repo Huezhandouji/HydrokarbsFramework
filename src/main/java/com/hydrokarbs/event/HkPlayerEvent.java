@@ -5,6 +5,7 @@ import lombok.Getter;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
+
 public abstract class HkPlayerEvent extends HkEvent {
 
     @Nullable @Getter

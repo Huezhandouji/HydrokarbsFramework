@@ -1,4 +1,4 @@
-package com.hydrokarbs.module.standard;
+package com.hydrokarbs.game.module.standard;
 
 
 import com.hydrokarbs.game.MiniGame;
@@ -11,9 +11,10 @@ import java.util.Set;
 
 /**
  * 基于 GreenRobot EventBus 的事件总线模块。
- * <p>监听器的登记与注销任何时间可调用，不受模块启停影响：
- * 启用时统一挂到bus，禁用时统一摘下，禁用期间只修改登记本。
- * <p>模块禁用（或未挂载）期间发布的事件被静默忽略。
+ * <p>监听器的登记与注销任何时间可调用，不受模块启停影响。
+ * <p>维护一个监听器登记本，在任何时候注册到本模块的监听器将被记录，注销时记录被清除。
+ * 监听器将在启用时统一挂到bus，禁用时统一在bus上除名，禁用期间只修改登记本。
+ * <p>模块禁用或未挂载期间发布的事件将被静默忽略。
  */
 public class GreenrobotEventBusModule extends EventBusModule {
 

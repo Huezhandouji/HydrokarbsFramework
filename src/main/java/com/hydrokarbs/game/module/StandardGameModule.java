@@ -1,4 +1,4 @@
-package com.hydrokarbs.module;
+package com.hydrokarbs.game.module;
 
 import com.hydrokarbs.game.MiniGame;
 import org.jetbrains.annotations.ApiStatus;

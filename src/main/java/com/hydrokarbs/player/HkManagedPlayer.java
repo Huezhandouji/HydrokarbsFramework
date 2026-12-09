@@ -3,7 +3,7 @@ package com.hydrokarbs.player;
 import com.hydrokarbs.artifact.ConsumerQueue;
 import com.hydrokarbs.event.HkPlayerEvent;
 import com.hydrokarbs.game.MiniGame;
-import com.hydrokarbs.module.standard.HkPlayerManagerModule;
+import com.hydrokarbs.game.module.standard.HkPlayerManagerModule;
 import lombok.Getter;
 import lombok.val;
 import org.bukkit.Bukkit;
@@ -20,15 +20,11 @@ import java.util.function.Consumer;
 
 /**
  * 被玩家管理器托管的玩家。
- * <p>实例由所属管理器在加入流程中创建并持有；玩家行为既可经
- * {@link #runOnEvent(Consumer)} / {@link #runOnceOnHkPlayerEvent(Consumer)} 组合式挂接，
- * 也可继承本类承载每玩家状态与类型化 API（经管理器的 createHkPlayer 工厂钩子进入名册，
- * 见 HkPlayerManagerModule）。
- * 离线期间的操作经 {@link #runWhenOnline(Consumer)} 排队，玩家重新进服时由所属管理器调用
- * （依赖 {@link com.hydrokarbs.event.builtin.HkPlayerJoinEvent} 到达游戏事件总线，
- * 即装配了 BukkitEventForwarderModule 的常规工程）。
- * <p>玩家实例的生命周期仅限一局游戏。由所属管理器在移出名册时终结（{@link #discard()}），
- * 终结后的实例应立即丢弃。
+ * <p>实例由所属管理器在加入流程中创建，移出名册时终结（{@link #discard()}），生命周期仅限一局游戏。
+ * 行为可以组合方式挂接（{@link #runOnEvent(Consumer)} 等），也可以继承本类承载每玩家状态与类型化 API
+ * （经管理器的 createManagedPlayer 钩子进入名册，见 {@link HkPlayerManagerModule}）。
+ * <p>离线期间的操作经 {@link #runWhenOnline(Consumer)} 排队，玩家重新进服时由所属管理器冲刷
+ * （依赖 {@link com.hydrokarbs.event.builtin.HkPlayerJoinEvent} 到达事件总线，即装配了 BukkitEventForwarderModule 的工程）。
  */
 public class HkManagedPlayer {
 
@@ -109,8 +105,7 @@ public class HkManagedPlayer {
 
     /**
      * 在玩家在线时执行操作；离线时排队，玩家下次进服时由所属管理器冲刷。
-     * <p>冲刷期间（玩家已在线）新排入的操作会立即内联执行，不会滞留队列。
-     * <p>实例终结后排队的操作将无人冲刷：此方法在终结后抛出 {@link IllegalStateException}。
+     * <p>冲刷期间（玩家已在线）新排入的操作立即内联执行，不会滞留队列；实例终结后调用抛 {@link IllegalStateException}。
      */
     public void runWhenOnline(@NotNull Consumer<Player> operation) {
         requireNotDiscarded();
@@ -126,9 +121,8 @@ public class HkManagedPlayer {
     // ===== 事件订阅 =====
 
     /**
-     * 订阅关于本玩家的事件：本实例在名册期间，管理器路由到本实例的每个事件都会执行 consumer。
-     * <p>派发中注册的自下个事件起生效；重复登记同一 consumer 为空操作；
-     * 实例终结时全部订阅随之清空。跨玩家的订阅见
+     * 订阅关于本玩家的事件：管理器路由到本实例的每个事件都会执行 consumer。
+     * <p>派发中注册的自下个事件起生效；实例终结时全部订阅随之清空。跨玩家的订阅见
      * {@link HkPlayerManagerModule#registerHkPlayerEventHandler}。
      */
     public void runOnEvent(@NotNull Consumer<HkPlayerEvent> consumer) {
@@ -166,7 +160,7 @@ public class HkManagedPlayer {
     // ===== 终结与派发（管理器调用） =====
 
     /**
-     * 终结本实例：清空离线排队操作（不会执行）与全部事件订阅（含一次性订阅）。
+     * 终结本实例。清空离线排队操作与全部事件订阅（含一次性订阅）。
      * 由所属管理器在移出名册（leavePlayer / 游戏清册）时调用，终结后的实例应立即丢弃。
      */
     @ApiStatus.Internal
@@ -188,10 +182,8 @@ public class HkManagedPlayer {
     }
 
     /**
-     * 派发路由到本实例的事件：执行持久订阅与一次性订阅，一次性订阅触发后清空。
-     * 由所属管理器调用。
-     * <p>派发走快照遍历，派发中注册/注销的自下个事件起生效；
-     * consumer 的异常逐个捕获、不影响其余执行，最后聚合外抛（首个异常，其余 suppressed）。
+     * 派发路由到本实例的事件：执行持久订阅与一次性订阅，一次性订阅触发后清空。由所属管理器调用。
+     * <p>派发走快照遍历，派发中注册/注销的自下个事件起生效。
      */
     @ApiStatus.Internal
     public final void dispatchEvent(@NotNull HkPlayerEvent event) {

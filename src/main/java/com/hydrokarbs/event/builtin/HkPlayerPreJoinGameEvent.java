@@ -1,7 +1,7 @@
 package com.hydrokarbs.event.builtin;
 
 import com.hydrokarbs.event.HkPlayerEvent;
-import com.hydrokarbs.module.standard.HkPlayerManagerModule;
+import com.hydrokarbs.game.module.standard.HkPlayerManagerModule;
 import com.hydrokarbs.player.HkManagedPlayer;
 import lombok.Getter;
 import org.bukkit.entity.Player;

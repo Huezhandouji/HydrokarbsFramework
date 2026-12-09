@@ -1,4 +1,4 @@
-package com.hydrokarbs.module.standard;
+package com.hydrokarbs.game.module.standard;
 
 import com.hydrokarbs.event.HkBukkitForwardedCancellableEvent;
 import com.hydrokarbs.event.HkBukkitForwardedCancellablePlayerEvent;
@@ -13,7 +13,7 @@ import com.hydrokarbs.event.builtin.HkPlayerMoveEvent;
 import com.hydrokarbs.event.builtin.HkPlayerQuitEvent;
 import com.hydrokarbs.event.builtin.HkPlayerRespawnEvent;
 import com.hydrokarbs.game.MiniGame;
-import com.hydrokarbs.module.StandardGameModule;
+import com.hydrokarbs.game.module.StandardGameModule;
 import com.hydrokarbs.player.HkManagedPlayer;
 import lombok.val;
 import org.bukkit.entity.Player;

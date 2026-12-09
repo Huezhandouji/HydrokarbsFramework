@@ -1,4 +1,4 @@
-package com.hydrokarbs.module.standard;
+package com.hydrokarbs.game.module.standard;
 
 import com.hydrokarbs.event.HkPlayerEvent;
 import com.hydrokarbs.event.builtin.HkPlayerAttemptJoinGameEvent;
@@ -7,7 +7,7 @@ import com.hydrokarbs.event.builtin.HkPlayerLeaveGameEvent;
 import com.hydrokarbs.event.builtin.HkPlayerPostJoinGameEvent;
 import com.hydrokarbs.event.builtin.HkPlayerPreJoinGameEvent;
 import com.hydrokarbs.game.MiniGame;
-import com.hydrokarbs.module.StandardGameModule;
+import com.hydrokarbs.game.module.StandardGameModule;
 import com.hydrokarbs.player.HkManagedPlayer;
 import lombok.val;
 import org.bukkit.entity.Player;
@@ -25,22 +25,16 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * 玩家管理器模块基类：托管玩家的名册、加入/退出流程与玩家事件路由。
- * <p>加入流程（{@link #joinPlayer}）：发布可取消的 {@link HkPlayerAttemptJoinGameEvent}（默认放行，取消即拒绝），
- * 通过后经 {@link #createHkPlayer(Player)} 创建托管实例，依次发布 Pre（已建未入册）与 Post（已入册）事件。
- * 退出流程（{@link #leavePlayer(HkManagedPlayer)}）：发布不可取消的 {@link HkPlayerLeaveGameEvent}
- * （触发时仍在名册），事件返回后移出并终结实例。
- * <p>事件路由：启用时向游戏的 {@link EventBusModule}（内置模块，必有）登记自身作唯一桥接，
- * 路由范围是名册内玩家的全部 HkPlayerEvent 与本管理器发出的 Attempt/Pre 事件（多管理器并存时
- * 靠事件上的 source 区分归属）；名册外玩家的事件不路由，业务要监听全局事件直接用总线原生监听。
- * <p>离线冲刷依赖 {@link HkPlayerJoinEvent} 到达总线（即装配了 BukkitEventForwarderModule 的常规工程）。
- * <p>游戏 reset / terminate 触发模块禁用时静默清名册：逐个终结托管实例，不发 Leave 事件——
- * 此时总线很可能已停用（builtin 总线先于本模块禁用，发布会被静默丢弃）；
- * 子类要做逐玩家业务清理可覆写 onDisable，在 super 之前遍历名册。
- * <p>本类不直接构造托管实例：标准实现见 {@link StandardPlayerManagerModule}，
- * 玩法可继承本类并覆写 {@link #createHkPlayer(Player)} 让自定义玩家子类进入名册。
+ * 玩家管理器模块：托管玩家的名册、加入/退出流程与玩家事件路由。
+ * <p>加入（joinPlayer）：发布可取消的 Attempt 事件，通过后创建托管实例，依次发布 Pre（已建未入册）与 Post（已入册）事件。
+ * 退出（leavePlayer）：发布不可取消的 Leave 事件（触发时仍在名册），事件返回后移出并终结实例。
+ * <p>事件路由：启用时向游戏的事件总线登记自身作唯一桥接，路由名册内玩家的全部 HkPlayerEvent
+ * 与本管理器发出的 Attempt/Pre 事件。名册外玩家的事件不路由。
+ * <p>禁用时静默清名册：逐个终结托管实例，不发 Leave 事件（内置总线通常已先一步停用，发了也会被丢弃）。
+ * 要做逐玩家业务清理可覆写 onDisable，在 super 之前遍历名册。
+ * <p>默认构造 {@link HkManagedPlayer}；要换成自定义玩家子类，继承本类并覆写 {@link #createManagedPlayer(Player)}。
  */
-public abstract class HkPlayerManagerModule extends StandardGameModule {
+public class HkPlayerManagerModule extends StandardGameModule {
 
     // 所属游戏：首次启用时捕获（供 isBelongs 查询），模块实例终身归属一个游戏，不随启停清除
     private MiniGame game;
@@ -57,11 +51,8 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
     // ===== 加入 / 退出 =====
 
     /**
-     * 将玩家加入名册并走完整加入流程：Attempt（可取消，默认放行）→ 创建实例 → Pre → 入册 → Post。
-     * <p>返回 true 当且仅当本次调用完成了加入：玩家已在名册或 Attempt 被取消时返回 false，
-     * 且不发布任何后续事件。
-     * <p>模块未启用时抛 {@link IllegalStateException}；工厂返回 null 或产出不属于本管理器的实例
-     * 时同样 fail-fast，工厂抛出的异常原样外抛。
+     * 将玩家加入名册：Attempt（可取消）→ 创建实例 → Pre → 入册 → Post。
+     * <p>玩家已在名册或 Attempt 被取消时返回 false，不再发布后续事件；模块未启用时抛 {@link IllegalStateException}。
      */
     public boolean joinPlayer(@NotNull Player rawPlayer) {
         requireEnabled();
@@ -72,7 +63,7 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
         eventBus.publishEvent(attempt);
         if (attempt.isCancelled()) return false;
 
-        val player = createHkPlayer(rawPlayer);
+        val player = createManagedPlayer(rawPlayer);
         if (player == null) {
             throw new IllegalStateException("createHkPlayer() returned null: " + rawPlayer.getUniqueId());
         }
@@ -87,9 +78,8 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
     }
 
     /**
-     * 将托管玩家移出名册：发布不可取消的 LeaveGameEvent（触发时仍在名册），
-     * 事件返回后移除并终结实例。离线安全——按实例操作，不依赖 Bukkit 的 Player 引用。
-     * <p>返回 true 当且仅当该实例原在名册中；名册外实例（含模块禁用后的清册）返回 false。
+     * 将托管玩家移出名册：发布不可取消的 LeaveGameEvent（触发时仍在名册），事件返回后移出并终结实例。
+     * <p>按实例匹配，玩家离线时也能调用；该实例不在名册中时返回 false。
      */
     public boolean leavePlayer(@NotNull HkManagedPlayer player) {
         Objects.requireNonNull(player, "player");
@@ -105,8 +95,7 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
     }
 
     /**
-     * 按 Bukkit 玩家移出名册：等价于 {@code leavePlayer(findPlayer(rawPlayer))}。
-     * <p>按 UUID 匹配，调用方持有的 Player 引用来自历史会话也能正确解析；未被管理时返回 false。
+     * 按 Bukkit 玩家移出名册（UUID 匹配），等价于 {@code leavePlayer(findPlayer(rawPlayer))}；未被管理时返回 false。
      */
     public boolean leavePlayer(@NotNull Player rawPlayer) {
         Objects.requireNonNull(rawPlayer, "rawPlayer");
@@ -143,10 +132,9 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
     // ===== 管理器级订阅 =====
 
     /**
-     * 订阅名册内玩家的某类事件：路由到本管理器的、类型匹配的每个事件都会执行 consumer；
-     * 本管理器发出的加入流程事件（Attempt/Pre）同样派发给匹配的订阅。
-     * <p>任何时间可调用，不受模块启停影响（与 {@link GreenrobotEventBusModule} 的监听器登记簿同语义）；
-     * 重复登记同一 (类型, consumer) 对为空操作；模块卸载时登记簿清空。
+     * 订阅名册内玩家的某类事件：路由到本管理器的、类型匹配的每个事件都会执行 consumer，
+     * 本管理器发出的加入流程事件（Attempt/Pre）同样派发。
+     * <p>任何时间可调用，不受模块启停影响；重复登记同一 (类型, consumer) 为空操作。
      */
     public <E extends HkPlayerEvent> void registerHkPlayerEventHandler(@NotNull Class<E> eventType, @NotNull Consumer<E> handler) {
         Objects.requireNonNull(eventType, "eventType");
@@ -168,10 +156,9 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
     // ===== 桥接与路由 =====
 
     /**
-     * 事件总线桥接（框架内部机制）：订阅一切 HkPlayerEvent 并路由，业务代码不应直接调用。
-     * <p>路由顺序：玩家重新进服时先冲刷离线排队操作（先恢复状态再通知反应），
-     * 再派发实例订阅，最后派发管理器级订阅；
-     * consumer 异常逐个捕获、不影响其余执行，聚合后外抛（由总线默认策略记录日志，不中断发布方）。
+     * 事件总线桥接：订阅一切 HkPlayerEvent 并路由，业务代码不应直接调用。
+     * <p>路由顺序：玩家重新进服时先冲刷离线排队操作（先恢复状态再通知反应），再派发实例订阅，
+     * 最后派发管理器级订阅。
      */
     @ApiStatus.Internal
     @Subscribe
@@ -275,13 +262,14 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
     // ===== 工厂钩子 =====
 
     /**
-     * 创建托管玩家实例：在 Attempt 通过后、Pre 发布前调用，玩家此刻在线。
-     * <p>返回的实例应以此管理器构造（isBelongs 校验不通过时 fail-fast）。
-     * 玩法继承本管理器覆写此方法，即可让自定义玩家子类进入名册；
-     * 直接构造基类实例的标准实现见 {@link StandardPlayerManagerModule}。
+     * 创建托管玩家实例，默认直接构造 {@link HkManagedPlayer}。在 Attempt 通过后、Pre 发布前调用，玩家此刻在线。
+     * <p>需要自定义玩家子类时覆写，返回的实例须以本管理器构造。
+     * <p>如果你使用 {@link HkManagedPlayer} 的派生托管玩家，推荐写几个获取对应托管玩家类型的方便方法。
      */
     @NotNull
-    protected abstract HkManagedPlayer createHkPlayer(@NotNull Player rawPlayer);
+    protected HkManagedPlayer createManagedPlayer(@NotNull Player rawPlayer) {
+        return new HkManagedPlayer(this, rawPlayer);
+    }
 
     // ===== 内部 =====
 
@@ -291,15 +279,14 @@ public abstract class HkPlayerManagerModule extends StandardGameModule {
         }
     }
 
-    // 按类型取登记列表（无则建），顺序即注册顺序
+    // 按类型取登记列表，不存在则新建，顺序即注册顺序
     @SuppressWarnings("unchecked")
     private <E extends HkPlayerEvent> List<Consumer<E>> handlersOf(@NotNull Class<E> eventType) {
         return (List<Consumer<E>>) (List<?>) handlers.computeIfAbsent(eventType, ig -> new ArrayList<>());
     }
 
-    // 一步失败不影响后面的派发，最后统一外抛（首个异常，其余 suppressed）
-    @Nullable
-    private static RuntimeException aggregateFailure(@Nullable RuntimeException failure, @NotNull RuntimeException e) {
+    // 收集异常，用于统一外抛
+    private static @Nullable RuntimeException aggregateFailure(@Nullable RuntimeException failure, @NotNull RuntimeException e) {
         if (failure == null) return e;
         failure.addSuppressed(e);
         return failure;

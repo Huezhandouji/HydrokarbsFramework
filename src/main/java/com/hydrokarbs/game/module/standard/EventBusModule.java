@@ -1,6 +1,6 @@
-package com.hydrokarbs.module.standard;
+package com.hydrokarbs.game.module.standard;
 
-import com.hydrokarbs.module.StandardGameModule;
+import com.hydrokarbs.game.module.StandardGameModule;
 import org.jetbrains.annotations.NotNull;
 
 public abstract class EventBusModule extends StandardGameModule {

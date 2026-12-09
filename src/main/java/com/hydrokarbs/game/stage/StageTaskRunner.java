@@ -18,6 +18,12 @@ public final class StageTaskRunner implements StageRunner {
     }
 
 
+    public StageTaskRunner of(@NotNull StageTask task){
+        Objects.requireNonNull(task);
+        return new StageTaskRunner(task);
+    }
+
+
     @Override
     public boolean tick(MiniGame game) {
         if (busy) throw new IllegalStateException("reentrant tick");
@@ -28,7 +34,7 @@ public final class StageTaskRunner implements StageRunner {
                 case PENDING -> {
                     state = State.RUNNING;
                     try {
-                        task.onStart(game);
+                        task.start(game);
                     } catch (RuntimeException e) {
                         endAfterFailure(game, e);
                         throw e;
@@ -38,14 +44,14 @@ public final class StageTaskRunner implements StageRunner {
                 case RUNNING -> {
                     boolean done;
                     try {
-                        done = task.onTick(game);
+                        done = task.tick(game);
                     } catch (RuntimeException e) {
                         endAfterFailure(game, e);
                         throw e;
                     }
                     if (!done) yield false;
                     state = State.DONE;
-                    task.onEnd(game);
+                    task.end(game);
                     yield true;
                 }
                 case DONE -> true;
@@ -58,7 +64,7 @@ public final class StageTaskRunner implements StageRunner {
     private void endAfterFailure(MiniGame game, RuntimeException failure) {
         state = State.DONE;
         try {
-            task.onEnd(game);
+            task.end(game);
         } catch (RuntimeException cleanupFailure) {
             failure.addSuppressed(cleanupFailure);
         }
@@ -72,7 +78,7 @@ public final class StageTaskRunner implements StageRunner {
         busy = true;
         try {
             state = State.DONE;
-            task.onEnd(game);
+            task.end(game);
         } finally {
             busy = false;
         }

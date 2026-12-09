@@ -1,6 +1,7 @@
 plugins {
     id("java-library")
     id("xyz.jpenilla.run-paper") version "3.1.0"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 repositories {
@@ -34,6 +35,15 @@ tasks {
         // Your plugin's jar (or shadowJar if present) will be used automatically.
         minecraftVersion("1.21.11")
         jvmArgs("-Xms2G", "-Xmx2G")
+    }
+
+    // The deployable jar is the one with dependencies bundled, so it keeps the plain name.
+    jar {
+        archiveClassifier = "thin"
+    }
+
+    shadowJar {
+        archiveClassifier = ""
     }
 
     processResources {

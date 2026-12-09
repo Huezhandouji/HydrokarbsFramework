@@ -1,16 +1,19 @@
-package com.hydrokarbs.module;
+package com.hydrokarbs.game.module;
 
 import com.hydrokarbs.game.MiniGame;
 import lombok.val;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public class StandardModuleManager implements GameModuleHolder {
 
@@ -18,6 +21,9 @@ public class StandardModuleManager implements GameModuleHolder {
 
     // 以模块的类为key，同一个类只保留一个实例，顺序即安装顺序
     private final Map<Class<? extends GameModule>, GameModule> modules = new LinkedHashMap<>();
+
+    // 经 installBuiltinModule 登记的模块的类：卸载受保护
+    private final Set<Class<? extends GameModule>> builtinModules = new HashSet<>();
 
     public StandardModuleManager(@NotNull MiniGame game) {
         this.game = Objects.requireNonNull(game, "game");
@@ -31,6 +37,18 @@ public class StandardModuleManager implements GameModuleHolder {
         }
         module.install();
         modules.put(module.getClass(), module);
+    }
+
+    /**
+     * 安装内置模块（框架标准模块、游戏基础设施）并登记。
+     * <p>登记后的模块对查询可见，但卸载受保护
+     * {@link #uninstallModule(Class)} / {@link #uninstallModule(GameModule)} 受保护模块将抛出异常，
+     * {@link #uninstallAllModules()} 将静默跳过受保护模块。
+     * <p>在游戏的 onInitialize 里调用。
+     */
+    public void installBuiltinModule(@NotNull GameModule module) {
+        installModule(module);
+        builtinModules.add(module.getClass());
     }
 
     @Override
@@ -54,7 +72,7 @@ public class StandardModuleManager implements GameModuleHolder {
         }
     }
 
-    // 按实例精确匹配：该实例未安装时静默跳过，与disableModule(Class)缺号时行为一致
+    // 按实例精确匹配。该实例未安装时静默跳过。
     @Override
     public void disableModule(@NotNull GameModule module) {
         Objects.requireNonNull(module, "module");
@@ -77,7 +95,7 @@ public class StandardModuleManager implements GameModuleHolder {
         uninstall(module);
     }
 
-    // 按实例精确匹配：传入的不是本管理器登记的那个实例时视为未安装
+    // 按实例精确匹配。
     @Override
     public void uninstallModule(@NotNull GameModule module) {
         Objects.requireNonNull(module, "module");
@@ -90,8 +108,26 @@ public class StandardModuleManager implements GameModuleHolder {
     @Override
     public void uninstallAllModules() {
         for (val module : List.copyOf(modules.values())) {
-            uninstall(module);
+            if (!isBuiltin(module)) uninstall(module);
         }
+    }
+
+    /**
+     * 卸载全部模块，包括内置模块，管理器回到未安装任何模块的状态。
+     * <p>供游戏初始化失败时回滚装配使用。异常将在最后统一抛出。
+     */
+    @ApiStatus.Internal
+    public void uninstallAllModulesForcibly() {
+        RuntimeException failure = null;
+        for (val module : List.copyOf(modules.values())) {
+            try {
+                doUninstall(module);
+            } catch (RuntimeException e) {
+                failure = aggregateFailure(failure, e);
+            }
+        }
+        builtinModules.clear();
+        if (failure != null) throw failure;
     }
 
     @Override
@@ -99,7 +135,7 @@ public class StandardModuleManager implements GameModuleHolder {
         return getModuleFirst(moduleClass) != null;
     }
 
-    // 按类型匹配：传入接口或父类时，取安装顺序上第一个该类型的模块
+    // 按类型匹配。传入接口或父类时，取安装顺序上第一个该类型的模块
     @Override
     public <T extends GameModule> T getModuleFirst(@NotNull Class<T> moduleClass) {
         for (val module : modules.values()) {
@@ -108,7 +144,7 @@ public class StandardModuleManager implements GameModuleHolder {
         return null;
     }
 
-    // 按类型匹配：返回所有该类型的模块，顺序即安装顺序
+    // 按类型匹配。返回所有该类型的模块，顺序和安装顺序一致
     @Override
     public <T extends GameModule> List<T> getAllModulesByClass(@NotNull Class<T> moduleClass) {
         val result = new ArrayList<T>();
@@ -123,6 +159,7 @@ public class StandardModuleManager implements GameModuleHolder {
         return Collections.unmodifiableList(new ArrayList<>(modules.values()));
     }
 
+    @ApiStatus.Internal
     public void tick() {
         // 拷贝一份，允许模块在tick里安装、卸载模块
         // tick不在GameModule契约上（tick由实现处理），只驱动StandardGameModule
@@ -131,6 +168,9 @@ public class StandardModuleManager implements GameModuleHolder {
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void reset() {
         disableAllModules();
@@ -149,10 +189,29 @@ public class StandardModuleManager implements GameModuleHolder {
         return modules.get(module.getClass()) == module;
     }
 
+    private boolean isBuiltin(@NotNull GameModule module) {
+        return builtinModules.contains(module.getClass());
+    }
+
+    // 常规卸载的出口：内置模块在此拦截，按类、按实例两条路径都绕不过
     private void uninstall(GameModule module) {
+        if (isBuiltin(module)) {
+            throw new IllegalStateException("built-in module cannot be uninstalled: " + module.getClass().getName());
+        }
+        doUninstall(module);
+    }
+
+    private void doUninstall(GameModule module) {
         // 已启用的模块先结束，保证不会跳过onDisable
         module.disable(game);
         modules.remove(module.getClass());
         module.uninstall();
+    }
+
+    // 收集并统一外抛异常
+    private static RuntimeException aggregateFailure(RuntimeException failure, RuntimeException e) {
+        if (failure == null) return e;
+        failure.addSuppressed(e);
+        return failure;
     }
 }
