@@ -1,8 +1,8 @@
-name: Hydrokarbs
+name: Laktone
 version: '${version}'
 
-main: com.hydrokarbs.HydrokarbsPlugin
-paper-plugin-loader: com.hydrokarbs.HydrokarbsPluginLoader
+main: com.laktone.LaktonePlugin
+paper-plugin-loader: com.laktone.LaktonePluginLoader
 api-version: '1.21.11'
 load: POSTWORLD
 

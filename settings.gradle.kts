@@ -1,1 +1,1 @@
-rootProject.name = "Hydrokarbs"
+rootProject.name = "Laktone"
